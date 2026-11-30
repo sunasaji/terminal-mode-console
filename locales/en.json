@@ -19,6 +19,8 @@
   "backend.requested": "provider={provider} (requested: {requested})",
   "backend.unreachable": "Cannot connect",
   "backend.unreachableHint": "No response from the backend. Check LLM_BASE_URL and whether the backend is running.",
+  "compact.force": "Fold bars",
+  "compact.forceTitle": "Fold the top and bottom bars away regardless of the screen height. When off, they fold automatically on short screens.",
   "compact.pinBottom": "Keep the bottom bar open (tap again to collapse it)",
   "compact.pinTop": "Keep the top bar open (tap again to collapse it)",
   "cwd.placeholder": "Filter by cwd / cwd for new session",

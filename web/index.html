@@ -908,6 +908,10 @@
             >Input only (output on glasses)</span
           ></label
         >
+        <label class="sw" data-i18n-title="compact.forceTitle"
+          ><input type="checkbox" id="forceCompact" />
+          <span data-i18n="compact.force">Fold bars</span></label
+        >
         <button id="archiveSession" data-i18n="archive.action" disabled hidden>
           Archive
         </button>
@@ -986,6 +990,7 @@
       // server logs), storing it in same-origin localStorage does not change the exposure level.
       const LS_TOKEN_KEY = "tmcon.token";
       const LS_SHOW_ARCHIVED_KEY = "tmcon.showArchived";
+      const LS_FORCE_COMPACT_KEY = "tmcon.forceCompact";
       let token = qs.get("token") || "";
       try {
         if (token) localStorage.setItem(LS_TOKEN_KEY, token);
@@ -2775,12 +2780,33 @@
       // because a device's CSS viewport is not always the size its screen
       // suggests: ?compact=1 forces the collapsing on, ?compact=0 off, and
       // ?compact=<px> moves the threshold (e.g. ?compact=480).
+      //
+      // The "Fold bars" switch in the header is the same override without
+      // editing the URL: the height a browser reports is not always the one the
+      // threshold expects (a page zoomed to 70% reports a taller CSS viewport,
+      // so a screen that looks short may never cross 320px). While it is on the
+      // bars fold whatever the height — and whatever ?compact= says, the switch
+      // being the more deliberate of the two. Off means "decide automatically",
+      // not "never fold". It is remembered per browser.
       const compactParam = qs.get("compact");
       const compactMaxH = Number(compactParam) > 1 ? Number(compactParam) : 320;
       const compactMQ = matchMedia(`(max-height: ${compactMaxH}px)`);
       const NEAR_TOP = 44; // px from the top edge that counts as reaching for the header
       const NEAR_BOTTOM_EDGE = 60; // the footer grip + status row is taller, so allow more
+      let forceCompact = false;
+      try {
+        forceCompact = localStorage.getItem(LS_FORCE_COMPACT_KEY) === "1";
+      } catch {}
+      $("forceCompact").checked = forceCompact;
+      $("forceCompact").onchange = (e) => {
+        forceCompact = e.target.checked;
+        try {
+          localStorage.setItem(LS_FORCE_COMPACT_KEY, forceCompact ? "1" : "0");
+        } catch {}
+        paintCompact();
+      };
       function isCompact() {
+        if (forceCompact) return true;
         if (compactParam === "1") return true;
         if (compactParam === "0") return false;
         return compactMQ.matches;
