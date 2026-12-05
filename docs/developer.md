@@ -425,6 +425,7 @@ Settings resolve in this order (highest precedence first): **command-line argume
 server.mjs        Transport shell (REST+SSE+auth+routing). Do not touch.
 bus.mjs           Session state, SSE delivery, permission/question round-trips, FIFO turn execution.
 session-metadata.mjs  Display metadata such as archiving that does not modify upstream.
+cwd-path.mjs      cwd normalization/comparison (trailing separator, / vs \ and case on Windows, ~ expansion).
 i18n.mjs          Translation loader shared by server/CLI. Reads locales/ and chooses the language by the environment locale.
 locales/          Translation dictionaries <tag>.json, keyed by BCP 47 tag (en, ja, zh, zh-Hant, pt-BR, …).
                   Shared by server, CLI, and WebUI (served to the WebUI at /locales/). To add a language,

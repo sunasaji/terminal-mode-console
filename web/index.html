@@ -2229,12 +2229,21 @@
         return /^(\/|~|[A-Za-z]:[\\/])/.test(v);
       }
 
-      // Drop the trailing slash (keep root "/"). A session's cwd is held without a trailing /, but the value
-      // entered by picking a suggestion has a trailing / (the server appends it), so matching them directly with
-      // includes() means "…/urdwell/" doesn't match "…/urdwell" and it falls out of the suggestions/list.
-      // Normalize only for comparison/filtering purposes (fs/dirs and the dir-scoped fetch handle a trailing / as-is, so leave those alone).
-      function trimSlash(v) {
-        return v.length > 1 ? v.replace(/\/+$/, "") : v;
+      // Comparison key for a cwd: lowercased, \ unified to /, trailing separators dropped (keep a root like
+      // "/" or "c:/"). A session's cwd is held without a trailing separator, but the value entered by picking a
+      // suggestion has one (the server appends it), so matching them directly with includes() means
+      // "…/urdwell/" doesn't match "…/urdwell" and it falls out of the suggestions/list. On a Windows server the
+      // separator is \ and the user may type / ("C:/x" vs "C:\x"), so both are folded together too.
+      // Normalize only for comparison/filtering purposes (fs/dirs and the dir-scoped fetch normalize server-side).
+      function cwdKey(v) {
+        v = v.replace(/\\/g, "/").toLowerCase();
+        return v.replace(/(?<=[^/:])\/+$/, "");
+      }
+      // Separator to append to a directory suggestion: \ for a Windows-style path, / otherwise.
+      function dirSep(v) {
+        return /^[A-Za-z]:\\/.test(v) || (v.includes("\\") && !v.includes("/"))
+          ? "\\"
+          : "/";
       }
 
       async function loadSessions(select) {
@@ -2282,18 +2291,20 @@
         dl.textContent = "";
         const add = (v) => {
           if (!v) return;
-          v = v.endsWith("/") ? v : v + "/"; // Unify to a trailing / (fs suggestions have /, session cwds don't)
-          if (seen.has(v)) return; // Dedupe after normalization (the same dir doesn't appear twice)
-          seen.add(v);
+          // Unify to a trailing separator (fs suggestions have one, session cwds don't)
+          if (!/[\\/]$/.test(v)) v += dirSep(v);
+          const k = cwdKey(v);
+          if (seen.has(k)) return; // Dedupe after normalization (the same dir doesn't appear twice)
+          seen.add(k);
           const o = document.createElement("option");
           o.value = v;
           dl.appendChild(o);
         };
         for (const d of fsDirs) add(d);
-        const f = trimSlash($("cwdBox").value.trim()).toLowerCase();
+        const f = cwdKey($("cwdBox").value.trim());
         for (const s of allSessions) {
           const c = (s.cwd || "").trim();
-          if (c && (!f || c.toLowerCase().includes(f))) add(c);
+          if (c && (!f || cwdKey(c).includes(f))) add(c);
         }
       }
 
@@ -2323,11 +2334,9 @@
       // Passing select opens that session. If it is already open, don't reconnect.
       function renderSessions(select) {
         const sel = $("sessions");
-        const filter = trimSlash($("cwdBox").value.trim()).toLowerCase();
+        const filter = cwdKey($("cwdBox").value.trim());
         const matching = filter
-          ? allSessions.filter((s) =>
-              (s.cwd || "").toLowerCase().includes(filter),
-            )
+          ? allSessions.filter((s) => cwdKey(s.cwd || "").includes(filter))
           : allSessions;
         const archivedCount = matching.filter((s) => s.archived).length;
         if (!archivedCount) showArchived = false;

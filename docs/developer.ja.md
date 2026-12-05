@@ -707,6 +707,7 @@ LLM_BASE_URL=http://localhost:1234/v1 TMCON_TOKEN=… node server.mjs
 server.mjs        トランスポートの殻(REST+SSE+auth+ルーティング)。触らない。
 bus.mjs           セッション状態・SSE配信・権限/質問の往復・ターンのFIFO実行。
 session-metadata.mjs  上流を変更しないアーカイブ等の表示メタデータ。
+cwd-path.mjs      cwd の正規化・比較(末尾区切り、Windows の / と \ や大文字小文字、~ 展開)。
 i18n.mjs          server/CLI 共有の翻訳ローダ。locales/ を読み、環境ロケールで言語を選ぶ。
 locales/          翻訳辞書 <tag>.json。BCP 47 タグで命名(en, ja, zh, zh-Hant, pt-BR など)。
                   server・CLI・WebUI が共有(WebUI へは /locales/ で配信)。言語を足すときは

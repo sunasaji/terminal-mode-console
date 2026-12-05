@@ -20,8 +20,9 @@ import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
 import { readFile, readdir, stat } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { dirname, join, basename, resolve } from "node:path";
+import { dirname, join, basename, resolve, sep } from "node:path";
 import { homedir } from "node:os";
+import { cwdEquals, expandHome, normalizeCwd } from "./cwd-path.mjs";
 import { parseArgs } from "node:util";
 import * as bus from "./bus.mjs";
 import {
@@ -567,17 +568,15 @@ const server = createServer(async (req, res) => {
   // No restrictions: any absolute path can be traversed (token-protected, on the
   // assumption of personal use).
   if (p === "/api/fs/dirs") {
-    let input = url.searchParams.get("path") || "";
-    if (input === "~" || input.startsWith("~/"))
-      input = homedir() + input.slice(1); // ~ expansion
+    const input = expandHome(url.searchParams.get("path") || "");
     // base = the directory to scan, prefix = the name to prefix-match within it.
-    // A trailing / means "all of its contents"; otherwise use the last element as
-    // the seed for prefix matching.
+    // A trailing separator (/, or \ on Windows) means "all of its contents";
+    // otherwise use the last element as the seed for prefix matching.
     let base, prefix;
     if (!input) {
       base = homedir();
       prefix = "";
-    } else if (input.endsWith("/")) {
+    } else if (input.endsWith("/") || input.endsWith(sep)) {
       base = input;
       prefix = "";
     } else {
@@ -603,7 +602,9 @@ const server = createServer(async (req, res) => {
             isDir = false;
           }
         }
-        if (isDir) dirs.push(join(base, n) + "/"); // the trailing / lets you drill straight in
+        // The trailing separator lets you drill straight in. Use the native one
+        // so a Windows path completes as C:\x\proj\, not C:\x\proj/.
+        if (isDir) dirs.push(join(base, n) + sep);
         if (dirs.length >= 200) break;
       }
     } catch {
@@ -626,7 +627,10 @@ const server = createServer(async (req, res) => {
       parseInt(url.searchParams.get("limit")) || SESSIONS_LIMIT_DEFAULT,
       SESSIONS_LIMIT_MAX,
     );
-    const wantCwd = url.searchParams.get("cwd") || undefined;
+    // Normalized so a picked suggestion ("…/proj/", or "C:/x/proj/" on Windows)
+    // matches the cwd a backend recorded ("…/proj", "C:\x\proj").
+    const wantCwd =
+      normalizeCwd(url.searchParams.get("cwd") || "") || undefined;
     // In-memory sessions (those actually spoken to in this process). Only include
     // those belonging to the resolved concrete backend — do not mix in sessions
     // from another provider.
@@ -643,7 +647,7 @@ const server = createServer(async (req, res) => {
       .filter(
         (s) =>
           (s.history.length || s.state === "busy") &&
-          (!wantCwd || s.cwd === wantCwd),
+          (!wantCwd || cwdEquals(s.cwd, wantCwd)),
       )
       .map((s) => ({
         id: s.id,
@@ -696,7 +700,8 @@ const server = createServer(async (req, res) => {
     // fetched from upstream, always prefer the newer upstream information.
     if (includeArchived)
       for (const [id, meta] of archived) {
-        if (byId.has(id) || (wantCwd && meta.cwd !== wantCwd)) continue;
+        if (byId.has(id) || (wantCwd && !cwdEquals(meta.cwd, wantCwd)))
+          continue;
         byId.set(id, {
           id,
           title: meta.title || "session",
@@ -812,7 +817,7 @@ const server = createServer(async (req, res) => {
     // before the first send, so unless we store the cwd the WebUI passed here,
     // the child process gets fixed/cached at the launch directory and a cwd
     // specified later is not reflected.
-    const cwd = url.searchParams.get("cwd");
+    const cwd = normalizeCwd(url.searchParams.get("cwd") || "");
     if (cwd && !s.cwd) s.cwd = cwd;
     if (!agent.getUsage) return json(res, 200, { available: false });
     try {
@@ -869,7 +874,8 @@ const server = createServer(async (req, res) => {
     const agent = getAgent(provider);
     const s = bus.getSession(id);
     s.provider = agent.name;
-    s.cwd = cwd || s.cwd || process.cwd();
+    s.cwd =
+      (typeof cwd === "string" && normalizeCwd(cwd)) || s.cwd || process.cwd();
     s.updatedAt = Date.now();
     if (!s.title)
       s.title = (

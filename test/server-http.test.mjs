@@ -13,7 +13,7 @@ import { spawn } from "node:child_process";
 import { createServer } from "node:net";
 import { mkdtemp, writeFile, mkdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { tmpdir, homedir } from "node:os";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -148,9 +148,9 @@ test("/api/fs/dirs lists subdirectories, skipping files and dotdirs", async () =
   assert.equal(r.status, 200);
   const { base: outBase, dirs } = await r.json();
   assert.equal(outBase, resolve(dir));
-  assert.ok(dirs.includes(join(dir, "alpha") + "/"));
-  assert.ok(dirs.includes(join(dir, "beta") + "/"));
-  assert.ok(!dirs.includes(join(dir, ".hidden") + "/")); // dotdir hidden
+  assert.ok(dirs.includes(join(dir, "alpha") + sep));
+  assert.ok(dirs.includes(join(dir, "beta") + sep));
+  assert.ok(!dirs.includes(join(dir, ".hidden") + sep)); // dotdir hidden
   assert.ok(!dirs.some((d) => d.includes("file.txt"))); // files excluded
 });
 
@@ -165,14 +165,27 @@ test("/api/fs/dirs filters by prefix and reveals dotdirs when asked", async () =
     { token: TOKEN },
   );
   const { dirs: prefixed } = await pref.json();
-  assert.deepEqual(prefixed, [join(dir, "alpha") + "/"]);
+  assert.deepEqual(prefixed, [join(dir, "alpha") + sep]);
 
   // Build the "<dir>/." string literally; path.join() would collapse the dot.
   const dot = await api(`/api/fs/dirs?path=${encodeURIComponent(dir + "/.")}`, {
     token: TOKEN,
   });
   const { dirs: dots } = await dot.json();
-  assert.deepEqual(dots, [join(dir, ".hidden") + "/"]);
+  assert.deepEqual(dots, [join(dir, ".hidden") + sep]);
+});
+
+test("/api/fs/dirs treats a trailing native separator as 'list its contents'", async () => {
+  // On Windows the suggestions end in \, so picking one and typing on must
+  // list that directory's children rather than prefix-match its last element.
+  const dir = await mkdtemp(join(tmpdir(), "tmcon-fsdirs-"));
+  await mkdir(join(dir, "alpha"));
+  const r = await api(`/api/fs/dirs?path=${encodeURIComponent(dir + sep)}`, {
+    token: TOKEN,
+  });
+  const { base: outBase, dirs } = await r.json();
+  assert.equal(outBase, resolve(dir));
+  assert.deepEqual(dirs, [join(dir, "alpha") + sep]);
 });
 
 test("/api/fs/dirs expands ~ to the home directory", async () => {

@@ -397,9 +397,14 @@ async function pickNewCwd(cwds) {
 
 // Whether it can be regarded as an absolute path. Decides whether to put --cwd on the dir-scoped fetch (?cwd=).
 const isAbsPath = (v) => /^(\/|~|[A-Za-z]:[\\/])/.test(v || "");
-// Drop the trailing slash (but keep root "/"). A session's cwd has no trailing /, so this prevents
-// a trailing-/ filter like "…/urdwell/" from failing to match under includes().
-const trimSlash = (v) => (v && v.length > 1 ? v.replace(/\/+$/, "") : v);
+// Comparison key for a cwd: lowercased, \ unified to /, trailing separators dropped (keep a root like
+// "/" or "c:/"). A session's cwd has no trailing separator, so this prevents a filter like "…/urdwell/"
+// from failing to match under includes(), and folds "C:/x" and "C:\x" together for a Windows server.
+const cwdKey = (v) =>
+  (v || "")
+    .replace(/\\/g, "/")
+    .toLowerCase()
+    .replace(/(?<=[^/:])\/+$/, "");
 
 if (!sessionId && !wantNew) {
   try {
@@ -413,9 +418,9 @@ if (!sessionId && !wantNew) {
       `/api/sessions?provider=${encodeURIComponent(provider)}&limit=${lim}${scoped}`,
     );
     // When --cwd is given, narrow to candidates in that working directory (substring match, case-insensitive).
-    const needle = trimSlash(cwdArg || "").toLowerCase();
+    const needle = cwdKey(cwdArg);
     const shown = cwdArg
-      ? sessions.filter((s) => (s.cwd || "").toLowerCase().includes(needle))
+      ? sessions.filter((s) => cwdKey(s.cwd).includes(needle))
       : sessions;
     if (sessions.length) {
       if (cwdArg)

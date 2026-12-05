@@ -27,6 +27,7 @@ import { createInterface } from "node:readline";
 import { homedir, tmpdir } from "node:os";
 import { extname, join } from "node:path";
 import { CodexAppServer } from "./codex-app-server.mjs";
+import { cwdEquals } from "../cwd-path.mjs";
 
 let Codex = null;
 try {
@@ -818,7 +819,7 @@ export default {
     const found = [];
     for (const path of await sessionFiles()) {
       const m = await metadata(path);
-      if (!m?.id || (cwd && m.cwd !== cwd)) continue;
+      if (!m?.id || (cwd && !cwdEquals(m.cwd, cwd))) continue;
       const indexedTitle = String(titles.get(m.id) || "").trim();
       const title =
         indexedTitle && indexedTitle !== "session"

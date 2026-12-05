@@ -17,6 +17,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Windows server: working-directory paths. Directory suggestions now end in
+  `\` instead of `/`, and a cwd typed or picked with a trailing separator,
+  forward slashes or a different case (`C:/x/proj/`, `c:\x\proj\`) is
+  normalized to the native form (`C:\x\proj`) before it is stored or used to
+  find a project's sessions, so the project is recognized. The WebUI and CLI
+  filters fold `\` and `/` together as well.
 - Claude backend: the query is no longer closed and reopened with `resume`
   after a background (Task sub-agent) cycle. That workaround (0.3.0) left the
   replaced child running: it outlived `close()`, still held the same session,

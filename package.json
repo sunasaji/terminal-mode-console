@@ -54,6 +54,7 @@
     "server.mjs",
     "config.mjs",
     "session-metadata.mjs",
+    "cwd-path.mjs",
     "bus.mjs",
     "i18n.mjs",
     "agents/",
